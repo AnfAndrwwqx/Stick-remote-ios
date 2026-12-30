@@ -32,6 +32,9 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Views
+      - path: Theme
+      - path: TV
     settings:
       base:
         PRODUCT_NAME: RemoteStick
