@@ -3,6 +3,8 @@ import SwiftUI
 struct AddDeviceView: View {
     @EnvironmentObject var appState: AppState
     @State private var ipInput = ""
+    @State private var isConnecting = false
+    @State private var errorMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,7 +28,7 @@ struct AddDeviceView: View {
                         Text("Найденные телевизоры")
                             .font(.system(size: 14, weight: .medium))
                             .foregroundColor(AppTheme.secondary)
-                        Text("Поиск устройств в локальной сети…")
+                        Text("Поиск устройств появится на следующем этапе")
                             .font(.system(size: 14))
                             .foregroundColor(AppTheme.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,9 +52,9 @@ struct AddDeviceView: View {
                                 .background(AppTheme.cardRaised)
                                 .cornerRadius(12)
                             Button {
-                                appState.showAddDevice = false
+                                Task { await connectManually() }
                             } label: {
-                                Text("Подключить")
+                                Text(isConnecting ? "…" : "Подключить")
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundColor(.white)
                                     .padding(.horizontal, 14)
@@ -61,7 +63,16 @@ struct AddDeviceView: View {
                                     .cornerRadius(12)
                             }
                             .buttonStyle(.plain)
+                            .disabled(isConnecting)
                         }
+                        if let errorMessage = errorMessage {
+                            Text(errorMessage)
+                                .font(.system(size: 13))
+                                .foregroundColor(AppTheme.warning)
+                        }
+                        Text("IP-адрес телевизора можно посмотреть в его сетевых настройках")
+                            .font(.system(size: 12))
+                            .foregroundColor(AppTheme.secondary)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -69,5 +80,30 @@ struct AddDeviceView: View {
             }
             HomeIndicator()
         }
+    }
+
+    private func connectManually() async {
+        let ip = Self.normalizeIP(ipInput)
+        guard TVCommands.isLocalIPv4(ip) else {
+            errorMessage = "Введите корректный локальный IP-адрес, например 192.168.1.42"
+            return
+        }
+        isConnecting = true
+        errorMessage = nil
+        let found = await TVDiscovery.probe(ip: ip)
+        let device = found ?? TVDevice(name: "Samsung TV", ipAddress: ip, isManual: true)
+        isConnecting = false
+        appState.addDevice(device)
+        appState.showAddDevice = false
+    }
+
+    static func normalizeIP(_ raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["http://", "https://", "ws://", "wss://"] {
+            if text.lowercased().hasPrefix(prefix) {
+                text = String(text.dropFirst(prefix.count))
+            }
+        }
+        return text.split(separator: "/").first.map(String.init) ?? text
     }
 }

@@ -40,6 +40,57 @@ struct HomeIndicator: View {
     }
 }
 
+/// Кнопка с удержанием: Press при нажатии, автоповтор, Release при отпускании.
+struct HoldButton<Content: View>: View {
+    let onPress: () -> Void
+    let onRepeat: () -> Void
+    let onRelease: () -> Void
+    let content: Content
+
+    init(
+        onPress: @escaping () -> Void,
+        onRepeat: @escaping () -> Void,
+        onRelease: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.onPress = onPress
+        self.onRepeat = onRepeat
+        self.onRelease = onRelease
+        self.content = content()
+    }
+
+    @State private var active = false
+    @State private var repeatTask: Task<Void, Never>?
+
+    var body: some View {
+        content
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard !active else { return }
+                        active = true
+                        onPress()
+                        repeatTask = Task {
+                            try? await Task.sleep(nanoseconds: 450_000_000)
+                            while !Task.isCancelled {
+                                onRepeat()
+                                try? await Task.sleep(nanoseconds: 200_000_000)
+                            }
+                        }
+                    }
+                    .onEnded { _ in
+                        guard active else { return }
+                        active = false
+                        repeatTask?.cancel()
+                        repeatTask = nil
+                        onRelease()
+                    }
+            )
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
 struct HeaderIconButton: View {
     let systemImage: String
     var accent: Color = .white

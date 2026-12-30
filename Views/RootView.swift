@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct RootView: View {
     @EnvironmentObject var appState: AppState
@@ -21,6 +22,16 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task {
+            appState.restoreSession()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            if appState.selectedDevice != nil,
+               !appState.client.connectionState.isConnected,
+               !appState.client.connectionState.isBusy {
+                appState.client.reconnect()
+            }
+        }
         .fullScreenCover(isPresented: $appState.showSettings) {
             SettingsView().environmentObject(appState)
         }

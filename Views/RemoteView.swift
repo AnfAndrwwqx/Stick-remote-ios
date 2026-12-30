@@ -23,7 +23,7 @@ struct RemoteView: View {
             }
             Spacer()
             Button {
-                Haptics.tap(enabled: appState.hapticsEnabled)
+                send(.power)
             } label: {
                 Image(systemName: "power")
                     .font(.system(size: 20, weight: .semibold))
@@ -71,14 +71,30 @@ struct RemoteView: View {
             .themedCard(accent: appState.accentColor)
 
             if let detail = state.detail {
-                Text(detail)
-                    .font(.system(size: 13))
-                    .foregroundColor(AppTheme.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .themedCard(accent: appState.accentColor)
+                VStack(spacing: 8) {
+                    Text(detail)
+                        .font(.system(size: 13))
+                        .foregroundColor(AppTheme.secondary)
+                        .multilineTextAlignment(.center)
+                    if appState.client.certificateMismatch {
+                        Button {
+                            appState.client.acceptNewCertificate()
+                        } label: {
+                            Text("Принять новый сертификат")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                                .background(appState.accentColor)
+                                .cornerRadius(9)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .themedCard(accent: appState.accentColor)
             }
         }
         .padding(.horizontal, 20)
@@ -87,17 +103,17 @@ struct RemoteView: View {
 
     private var dpad: some View {
         ZStack {
-            dpadPetal(systemImage: "chevron.up", size: CGSize(width: 82, height: 78))
+            arrowPetal(systemImage: "chevron.up", key: .up, size: CGSize(width: 82, height: 78))
                 .offset(y: -82)
-            dpadPetal(systemImage: "chevron.left", size: CGSize(width: 82, height: 82))
+            arrowPetal(systemImage: "chevron.left", key: .left, size: CGSize(width: 82, height: 82))
                 .offset(x: -86)
-            dpadPetal(systemImage: "chevron.right", size: CGSize(width: 82, height: 82))
+            arrowPetal(systemImage: "chevron.right", key: .right, size: CGSize(width: 82, height: 82))
                 .offset(x: 86)
-            dpadPetal(systemImage: "chevron.down", size: CGSize(width: 82, height: 78))
+            arrowPetal(systemImage: "chevron.down", key: .down, size: CGSize(width: 82, height: 78))
                 .offset(y: 82)
 
             Button {
-                Haptics.tap(enabled: appState.hapticsEnabled)
+                send(.enter)
             } label: {
                 Text("OK")
                     .font(.system(size: 22, weight: .medium))
@@ -112,9 +128,7 @@ struct RemoteView: View {
                                     endPoint: .bottom
                                 )
                             )
-                            .overlay(
-                                Circle().stroke(AppTheme.border, lineWidth: 1)
-                            )
+                            .overlay(Circle().stroke(AppTheme.border, lineWidth: 1))
                     )
             }
             .buttonStyle(.plain)
@@ -122,37 +136,45 @@ struct RemoteView: View {
         .frame(height: 266)
     }
 
-    private func dpadPetal(systemImage: String, size: CGSize) -> some View {
-        Button {
-            Haptics.tap(enabled: appState.hapticsEnabled)
-        } label: {
+    private func arrowPetal(systemImage: String, key: TVKey, size: CGSize) -> some View {
+        HoldButton(
+            onPress: {
+                Haptics.tap(enabled: appState.hapticsEnabled)
+                appState.client.sendKey(key, action: .press)
+            },
+            onRepeat: {
+                appState.client.sendKey(key, action: .click)
+            },
+            onRelease: {
+                appState.client.sendKey(key, action: .release)
+            }
+        ) {
             Image(systemName: systemImage)
                 .font(.system(size: 24, weight: .medium))
                 .foregroundColor(.white)
                 .frame(width: size.width, height: size.height)
                 .remoteKeyStyle(accent: appState.accentColor)
         }
-        .buttonStyle(.plain)
     }
 
     private var bottomRows: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                smallKey(systemImage: "arrow.uturn.left")
-                smallKey(systemImage: "house")
-                smallKey(systemImage: "line.horizontal.3")
+                smallKey(systemImage: "arrow.uturn.left", key: .back)
+                smallKey(systemImage: "house", key: .home)
+                smallKey(systemImage: "line.horizontal.3", key: .menu)
             }
             HStack(spacing: 12) {
-                capsule(symbols: ["minus", "speaker.wave.2", "plus"])
-                capsule(symbols: ["minus", "tv", "plus"])
+                volumeCapsule
+                channelCapsule
             }
         }
         .padding(.horizontal, 20)
     }
 
-    private func smallKey(systemImage: String) -> some View {
+    private func smallKey(systemImage: String, key: TVKey) -> some View {
         Button {
-            Haptics.tap(enabled: appState.hapticsEnabled)
+            send(key)
         } label: {
             Image(systemName: systemImage)
                 .font(.system(size: 21, weight: .regular))
@@ -164,22 +186,66 @@ struct RemoteView: View {
         .buttonStyle(.plain)
     }
 
-    private func capsule(symbols: [String]) -> some View {
-        Button {
-            Haptics.tap(enabled: appState.hapticsEnabled)
-        } label: {
-            HStack(spacing: 0) {
-                ForEach(symbols, id: \.self) { symbol in
-                    Image(systemName: symbol)
-                        .font(.system(size: 18, weight: .regular))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                }
+    private var volumeCapsule: some View {
+        HStack(spacing: 0) {
+            holdCapsuleItem(systemImage: "minus", key: .volumeDown)
+            Button { send(.mute) } label: {
+                Image(systemName: "speaker.wave.2")
+                    .font(.system(size: 18))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 60)
+                    .contentShape(Rectangle())
             }
-            .frame(height: 60)
-            .remoteKeyStyle(accent: appState.accentColor)
+            .buttonStyle(.plain)
+            holdCapsuleItem(systemImage: "plus", key: .volumeUp)
         }
-        .buttonStyle(.plain)
+        .frame(height: 60)
+        .remoteKeyStyle(accent: appState.accentColor)
+    }
+
+    private var channelCapsule: some View {
+        HStack(spacing: 0) {
+            holdCapsuleItem(systemImage: "minus", key: .channelDown)
+            Button { send(.channelList) } label: {
+                Image(systemName: "tv")
+                    .font(.system(size: 18))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 60)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            holdCapsuleItem(systemImage: "plus", key: .channelUp)
+        }
+        .frame(height: 60)
+        .remoteKeyStyle(accent: appState.accentColor)
+    }
+
+    private func holdCapsuleItem(systemImage: String, key: TVKey) -> some View {
+        HoldButton(
+            onPress: {
+                Haptics.tap(enabled: appState.hapticsEnabled)
+                appState.client.sendKey(key, action: .press)
+            },
+            onRepeat: {
+                appState.client.sendKey(key, action: .click)
+            },
+            onRelease: {
+                appState.client.sendKey(key, action: .release)
+            }
+        ) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .regular))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 60)
+        }
+    }
+
+    private func send(_ key: TVKey) {
+        Haptics.tap(enabled: appState.hapticsEnabled)
+        appState.client.sendKey(key, action: .click)
     }
 
     private func statusDotColor(_ state: ConnectionState) -> Color {

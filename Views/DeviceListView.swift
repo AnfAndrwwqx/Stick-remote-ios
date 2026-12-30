@@ -116,9 +116,6 @@ struct DeviceListView: View {
     }
 
     private func removeDevice(_ device: TVDevice) {
-        appState.devices.removeAll { $0.id == device.id }
-        if appState.lastDeviceID == device.id {
-            appState.lastDeviceID = nil
-        }
+        appState.removeDevice(device)
     }
 }
