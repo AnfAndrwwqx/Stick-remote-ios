@@ -43,6 +43,11 @@ final class AppState: ObservableObject {
 
     var accentColor: Color { accent.color }
 
+    func sendKey(_ key: TVKey, action: KeyAction = .click) {
+        Haptics.tap(enabled: hapticsEnabled)
+        client.sendKey(key, action: action)
+    }
+
     /// После перезапуска приложение само подключается к последнему выбранному ТВ.
     func restoreSession() {
         guard let id = lastDeviceID,

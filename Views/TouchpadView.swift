@@ -17,6 +17,18 @@ struct TouchpadView: View {
                 HomeIndicator()
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if appState.touchpadFullscreen {
+                HeaderIconButton(systemImage: "arrow.up.left.and.arrow.down.right") {
+                    withAnimation {
+                        appState.touchpadFullscreen = false
+                    }
+                }
+                .rotationEffect(.degrees(180))
+                .padding(.trailing, 16)
+                .padding(.top, 4)
+            }
+        }
     }
 
     private var header: some View {
@@ -59,12 +71,34 @@ struct TouchpadView: View {
                         RoundedRectangle(cornerRadius: 28, style: .continuous)
                             .stroke(AppTheme.border, lineWidth: 1)
                     )
-                    .overlay(alignment: .bottomTrailing) {
-                        GlowingArc(accent: appState.accentColor)
-                            .frame(width: size.width * 0.9, height: size.height * 0.9)
-                            .opacity(0.65)
+
+                GlowingArc(accent: appState.accentColor)
+                    .frame(width: size.width * 0.9, height: size.height * 0.9)
+                    .rotationEffect(.degrees(180))
+                    .opacity(0.65)
+                    .allowsHitTesting(false)
+
+                TouchSurface(
+                    onMove: { point, delta in
+                        pointer = CGPoint(
+                            x: min(max(point.x / size.width, 0), 1),
+                            y: min(max(point.y / size.height, 0), 1)
+                        )
+                        let dx = Int(max(-60, min(60, delta.x * 2)))
+                        let dy = Int(max(-60, min(60, delta.y * 2)))
+                        if dx != 0 || dy != 0 {
+                            appState.client.sendMouseMove(dx: dx, dy: dy)
+                        }
+                    },
+                    onTap: {
+                        Haptics.tap(enabled: appState.hapticsEnabled)
+                        appState.client.sendMouseClick()
+                    },
+                    onTwoFingerSwipe: { key in
+                        Haptics.tap(enabled: appState.hapticsEnabled)
+                        appState.client.sendKey(key, action: .click)
                     }
-                    .clipped()
+                )
 
                 Circle()
                     .stroke(appState.accentColor.opacity(0.85), lineWidth: 1.5)
@@ -74,16 +108,10 @@ struct TouchpadView: View {
                         x: pointer.x * size.width,
                         y: pointer.y * size.height
                     )
+                    .allowsHitTesting(false)
             }
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        pointer = CGPoint(
-                            x: min(max(value.location.x / size.width, 0), 1),
-                            y: min(max(value.location.y / size.height, 0), 1)
-                        )
-                    }
-            )
+            .cornerRadius(28)
+            .clipped()
         }
         .padding(.horizontal, 20)
         .frame(height: 400)
@@ -93,12 +121,13 @@ struct TouchpadView: View {
         HStack(spacing: 0) {
             mouseButton(systemImage: "mouse") {
                 Haptics.tap(enabled: appState.hapticsEnabled)
+                appState.client.sendMouseClick()
             }
             Rectangle()
                 .fill(AppTheme.border)
                 .frame(width: 1, height: 44)
             mouseButton(systemImage: "mouse.fill") {
-                Haptics.tap(enabled: appState.hapticsEnabled)
+                appState.sendKey(.back)
             }
         }
         .themedCard(accent: appState.accentColor)

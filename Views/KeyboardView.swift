@@ -6,7 +6,8 @@ struct KeyboardView: View {
     @State private var isShifted = false
     @State private var isEnglish = false
     @State private var showNumbers = false
-    @State private var didLongPress = false
+    @State private var longPressedKey: String?
+    @State private var debounceTask: Task<Void, Never>?
 
     private let ruRows = [
         ["Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З", "Х"],
@@ -32,6 +33,9 @@ struct KeyboardView: View {
             keyboard
             Spacer(minLength: 8)
             HomeIndicator()
+        }
+        .onDisappear {
+            debounceTask?.cancel()
         }
     }
 
@@ -62,6 +66,7 @@ struct KeyboardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !text.isEmpty {
                 Button {
+                    debounceTask?.cancel()
                     text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -93,7 +98,9 @@ struct KeyboardView: View {
                     }
                     if rowIndex == 2 {
                         keyButton(label: "backspace", systemImage: "delete.left", width: 40) {
-                            if !text.isEmpty { text.removeLast() }
+                            guard !text.isEmpty else { return }
+                            text.removeLast()
+                            scheduleTextSend()
                         }
                     }
                 }
@@ -131,8 +138,8 @@ struct KeyboardView: View {
         let display = showNumbers ? char : (isShifted ? char.uppercased() : char.lowercased())
         let alternate: String? = char == "Е" ? "Ё" : (char == "Ь" ? "Ъ" : nil)
         return Button {
-            if didLongPress {
-                didLongPress = false
+            if longPressedKey == char {
+                longPressedKey = nil
                 return
             }
             insert(display)
@@ -151,7 +158,7 @@ struct KeyboardView: View {
             LongPressGesture(minimumDuration: 0.4)
                 .onEnded { _ in
                     if let alternate = alternate {
-                        didLongPress = true
+                        longPressedKey = char
                         Haptics.tap(enabled: appState.hapticsEnabled)
                         insert(alternate)
                     }
@@ -193,9 +200,23 @@ struct KeyboardView: View {
     private func insert(_ char: String) {
         Haptics.tap(enabled: appState.hapticsEnabled)
         text.append(char)
+        scheduleTextSend()
+    }
+
+    /// Текст уходит на ТВ по мере набора с задержкой 150 мс.
+    private func scheduleTextSend() {
+        debounceTask?.cancel()
+        debounceTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            guard !Task.isCancelled else { return }
+            appState.client.sendText(text)
+        }
     }
 
     private func sendAndFinish() {
+        debounceTask?.cancel()
+        appState.client.sendText(text)
+        appState.client.sendTextEnd()
         text = ""
     }
 }
