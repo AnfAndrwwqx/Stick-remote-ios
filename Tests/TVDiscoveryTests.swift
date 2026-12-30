@@ -26,4 +26,20 @@ final class TVDiscoveryTests: XCTestCase {
         XCTAssertNil(TVDiscovery.apiURL(for: "8.8.8.8"))
         XCTAssertNil(TVDiscovery.apiURL(for: "example.com"))
     }
+
+    func testSubnetAddresses() {
+        let addresses = TVDiscovery.subnetAddresses(for: "192.168.1.42")
+        XCTAssertEqual(addresses.count, 254)
+        XCTAssertEqual(addresses.first, "192.168.1.1")
+        XCTAssertEqual(addresses.last, "192.168.1.254")
+        XCTAssertTrue(TVDiscovery.subnetAddresses(for: "not-an-ip").isEmpty)
+    }
+
+    func testMergeDevicesDeduplicatesByID() {
+        let a = TVDevice(name: "TV", ipAddress: "192.168.1.42")
+        let b = TVDevice(name: "TV (Updated)", ipAddress: "192.168.1.42", model: "UE55KU6400")
+        let merged = TVDiscovery.mergeDevices([a, b])
+        XCTAssertEqual(merged.count, 1)
+        XCTAssertEqual(merged.first?.model, "UE55KU6400")
+    }
 }

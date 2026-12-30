@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 struct DeviceListView: View {
     @EnvironmentObject var appState: AppState
@@ -74,6 +75,31 @@ struct DeviceListView: View {
 
                 HomeIndicator()
             }
+        }
+        .task {
+            await refreshStatuses()
+            for await _ in Timer.publish(every: 5, on: .main, in: .common).autoconnect().values {
+                await refreshStatuses()
+            }
+        }
+    }
+
+    @MainActor
+    private func refreshStatuses() async {
+        let snapshot = appState.devices
+        let results = await withTaskGroup(of: (String, Bool).self) { group in
+            for device in snapshot {
+                group.addTask {
+                    let found = await TVDiscovery.probe(ip: device.ipAddress)
+                    return (device.id, found != nil)
+                }
+            }
+            var output: [(String, Bool)] = []
+            for await item in group { output.append(item) }
+            return output
+        }
+        for (id, online) in results {
+            appState.updateOnlineStatus(deviceID: id, isOnline: online)
         }
     }
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AddDeviceView: View {
     @EnvironmentObject var appState: AppState
+    @StateObject private var discovery = DiscoveryModel()
     @State private var ipInput = ""
     @State private var isConnecting = false
     @State private var errorMessage: String?
@@ -23,17 +24,48 @@ struct AddDeviceView: View {
             .padding(.top, 6)
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
+                VStack(spacing: 18) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Найденные телевизоры")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(AppTheme.secondary)
-                        Text("Поиск устройств появится на следующем этапе")
-                            .font(.system(size: 14))
-                            .foregroundColor(AppTheme.secondary)
+                        HStack {
+                            Text("Найденные телевизоры")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(AppTheme.secondary)
+                            Spacer()
+                            Button {
+                                discovery.scan()
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundColor(appState.accentColor)
+                                    .frame(width: 32, height: 32)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(discovery.isScanning)
+                        }
+
+                        if discovery.isScanning {
+                            HStack(spacing: 10) {
+                                ProgressView()
+                                    .tint(appState.accentColor)
+                                Text("Поиск устройств в локальной сети…")
+                                    .font(.system(size: 14))
+                                    .foregroundColor(AppTheme.secondary)
+                            }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
                             .themedCard(accent: appState.accentColor)
+                        } else if discovery.foundDevices.isEmpty {
+                            Text("Телевизоры не найдены. Проверьте Wi-Fi или введите IP вручную.")
+                                .font(.system(size: 14))
+                                .foregroundColor(AppTheme.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                                .themedCard(accent: appState.accentColor)
+                        } else {
+                            ForEach(discovery.foundDevices) { device in
+                                foundRow(device)
+                            }
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -80,8 +112,45 @@ struct AddDeviceView: View {
             }
             HomeIndicator()
         }
+        .task {
+            discovery.scan()
+        }
+        .onDisappear {
+            discovery.stop()
+        }
     }
 
+    private func foundRow(_ device: TVDevice) -> some View {
+        Button {
+            appState.addDevice(device)
+            appState.showAddDevice = false
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "tv")
+                    .font(.system(size: 23))
+                    .foregroundColor(appState.accentColor)
+                    .frame(width: 36)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(device.name)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(.white)
+                    Text(device.model ?? device.ipAddress)
+                        .font(.system(size: 12))
+                        .foregroundColor(AppTheme.secondary)
+                }
+                Spacer()
+                Text("Добавить")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(appState.accentColor)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 62)
+            .themedCard(accent: appState.accentColor)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @MainActor
     private func connectManually() async {
         let ip = Self.normalizeIP(ipInput)
         guard TVCommands.isLocalIPv4(ip) else {
