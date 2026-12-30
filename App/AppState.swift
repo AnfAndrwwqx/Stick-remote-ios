@@ -87,6 +87,9 @@ final class AppState: ObservableObject {
         selectedDevice = device
         activeTab = .remote
         touchpadFullscreen = false
+        if let mac = device.wifiMac {
+            WakeOnLAN.send(mac: mac, ip: device.ipAddress)
+        }
         client.connect(to: device)
     }
 

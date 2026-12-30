@@ -190,7 +190,7 @@ struct KeyboardView: View {
                 }
             }
             .frame(width: width, height: 48)
-            .frame(maxWidth: width == nil ? .infinity : nil)
+            .frame(maxWidth: width == nil ? CGFloat.infinity : nil)
             .background(isHighlighted ? appState.accentColor.opacity(0.35) : AppTheme.key)
             .cornerRadius(8)
         }

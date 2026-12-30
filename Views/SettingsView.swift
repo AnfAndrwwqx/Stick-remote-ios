@@ -101,9 +101,9 @@ struct SettingsView: View {
                             .foregroundColor(.white)
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(appState.client.connectionState.isConnected ? AppTheme.online : AppTheme.secondary)
+                                .fill(connectionDotColor)
                                 .frame(width: 7, height: 7)
-                            Text(appState.client.connectionState.isConnected ? "Подключено" : "Не подключено")
+                            Text(appState.client.connectionState.title)
                                 .font(.system(size: 12))
                                 .foregroundColor(AppTheme.secondary)
                         }
@@ -125,9 +125,8 @@ struct SettingsView: View {
                     infoLine("IP", appState.client.ipAddress.isEmpty ? "—" : appState.client.ipAddress)
                     infoLine("Модель", appState.selectedDevice?.model ?? "—")
                     Button {
-                        if let device = appState.selectedDevice {
-                            appState.client.connect(to: device)
-                        }
+                        Haptics.tap(enabled: appState.hapticsEnabled)
+                        appState.client.reconnect()
                     } label: {
                         Text("Переподключить")
                             .font(.system(size: 14, weight: .medium))
@@ -138,6 +137,20 @@ struct SettingsView: View {
                             .cornerRadius(10)
                     }
                     .buttonStyle(.plain)
+
+                    if let mac = appState.selectedDevice?.wifiMac {
+                        Button {
+                            Haptics.tap(enabled: appState.hapticsEnabled)
+                            WakeOnLAN.send(mac: mac, ip: appState.client.ipAddress)
+                        } label: {
+                            Text("Включить ТВ (Wake-on-LAN)")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(AppTheme.secondary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 14)
@@ -215,6 +228,14 @@ struct SettingsView: View {
             }
         }
         .themedCard(accent: appState.accentColor)
+    }
+
+    private var connectionDotColor: Color {
+        switch appState.client.connectionState {
+        case .connected: return AppTheme.online
+        case .connecting, .waitingForApproval: return appState.accentColor
+        case .failed, .disconnected: return AppTheme.offline
+        }
     }
 
     private var disconnectButton: some View {

@@ -21,12 +21,22 @@ jobs:
 
       - name: Run unit tests on simulator
         run: |
+          DESTINATION=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for devices in data["devices"].values():
+              for device in devices:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      print("platform=iOS Simulator,id=" + device["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
           xcodebuild test \
             -project RemoteStick.xcodeproj \
             -scheme RemoteStick \
             -configuration Debug \
             -sdk iphonesimulator \
-            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            -destination "$DESTINATION" \
             -derivedDataPath build-sim \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \

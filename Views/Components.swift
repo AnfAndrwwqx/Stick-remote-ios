@@ -71,7 +71,7 @@ struct HoldButton<Content: View>: View {
                         guard !active else { return }
                         active = true
                         onPress()
-                        repeatTask = Task {
+                        repeatTask = Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 450_000_000)
                             while !Task.isCancelled {
                                 onRepeat()

@@ -260,6 +260,9 @@ enum TVDiscovery {
 }
 
 private final class NetServiceResolver: NSObject, NetServiceDelegate {
+    private static let lock = NSLock()
+    private static var active: [ObjectIdentifier: NetServiceResolver] = [:]
+
     private let continuation: CheckedContinuation<[String], Never>
     private var service: NetService?
     private var timer: DispatchSourceTimer?
@@ -271,6 +274,10 @@ private final class NetServiceResolver: NSObject, NetServiceDelegate {
     }
 
     func start(name: String, timeout: TimeInterval) {
+        Self.lock.lock()
+        Self.active[ObjectIdentifier(self)] = self
+        Self.lock.unlock()
+
         let netService = NetService(domain: "local.", type: "_airplay._tcp.", name: name)
         service = netService
         netService.delegate = self
@@ -292,9 +299,17 @@ private final class NetServiceResolver: NSObject, NetServiceDelegate {
     }
 
     private func finish(_ ips: [String]) {
-        guard !finished else { return }
+        Self.lock.lock()
+        guard !finished else {
+            Self.lock.unlock()
+            return
+        }
         finished = true
+        Self.active.removeValue(forKey: ObjectIdentifier(self))
+        Self.lock.unlock()
+
         timer?.cancel()
+        timer = nil
         service?.stop()
         service = nil
         continuation.resume(returning: ips)

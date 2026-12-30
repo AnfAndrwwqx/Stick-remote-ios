@@ -6,12 +6,15 @@ struct RemoteView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            statusCard
-            Spacer(minLength: 8)
-            dpad
-            Spacer(minLength: 8)
-            bottomRows
-            Spacer(minLength: 8)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    statusCard
+                    Spacer(minLength: 8)
+                    dpad
+                    Spacer(minLength: 8)
+                    bottomRows
+                }
+            }
             HomeIndicator()
         }
     }

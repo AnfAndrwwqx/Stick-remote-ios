@@ -217,7 +217,7 @@ final class TVClient: ObservableObject, RemoteDevice {
             backoff = min(backoff * 2, 10)
             try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
             guard !Task.isCancelled, attempt == self.connectionAttempt,
-                  self.shouldAutoReconnect, let device = self.device else { return }
+                  self.shouldAutoReconnect, self.device != nil else { return }
             await self.attemptConnection(attempt: attempt, useLegacy: false, allowLegacyFallback: true)
         }
     }

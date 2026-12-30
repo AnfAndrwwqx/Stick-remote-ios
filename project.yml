@@ -13,7 +13,6 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
     SUPPORTS_MACCATALYST: NO
-    SDKROOT: iphoneos
     CLANG_ENABLE_MODULES: YES
     SWIFT_OPTIMIZATION_LEVEL: "-Onone"
     ENABLE_TESTABILITY: YES
@@ -68,7 +67,6 @@ schemes:
     build:
       targets:
         RemoteStick: all
-        RemoteStickTests: [test]
     test:
       targets:
         - RemoteStickTests

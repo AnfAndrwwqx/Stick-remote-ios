@@ -122,7 +122,7 @@ final class TouchSurfaceView: UIView {
             twoFingerStart = nil
             return
         }
-        guard let start = startLocation, let startTime = startTime else { return }
+        guard startLocation != nil, let startTime = startTime else { return }
         let elapsed = Date().timeIntervalSince(startTime)
         if totalMovement < 10 && elapsed < 0.35 {
             callbacks?.touchSurfaceDidTap()
