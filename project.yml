@@ -1,0 +1,78 @@
+name: RemoteStick
+
+options:
+  bundleIdPrefix: com.remotestick
+  deploymentTarget:
+    iOS: "16.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+    SUPPORTS_MACCATALYST: NO
+    SDKROOT: iphoneos
+    CLANG_ENABLE_MODULES: YES
+    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    ENABLE_TESTABILITY: YES
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG"
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    Release:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: ""
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      ENABLE_NS_ASSERTIONS: NO
+
+targets:
+  RemoteStick:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    settings:
+      base:
+        PRODUCT_NAME: RemoteStick
+        PRODUCT_BUNDLE_IDENTIFIER: com.remotestick.RemoteStick
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+        ENABLE_PREVIEWS: YES
+
+  RemoteStickTests:
+    type: unit-test-bundle
+    platform: iOS
+    dependencies:
+      - target: RemoteStick
+    sources:
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_NAME: RemoteStickTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.remotestick.RemoteStickTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/RemoteStick.app/RemoteStick"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+
+schemes:
+  RemoteStick:
+    build:
+      targets:
+        RemoteStick: all
+        RemoteStickTests: [test]
+    test:
+      targets:
+        - RemoteStickTests
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
