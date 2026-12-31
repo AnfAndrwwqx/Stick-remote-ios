@@ -171,7 +171,7 @@ enum TVDiscovery {
 
     /// Имена сервисов _airplay._tcp через NWBrowser.
     static func bonjourServiceNames(timeout: TimeInterval = 2.5) async -> [String] {
-        await withCheckedContinuation { (continuation: CheckedContinuation<[String], Never>) in
+        let found: [String] = await withCheckedContinuation { continuation in
             var browser: NWBrowser? = NWBrowser(
                 for: .bonjour(type: bonjourService, domain: "local."),
                 using: .tcp
@@ -204,6 +204,7 @@ enum TVDiscovery {
             browser?.start(queue: .global())
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: finish)
         }
+        return found
     }
 
     /// Разрешение имени Bonjour в IPv4 через NetService.
