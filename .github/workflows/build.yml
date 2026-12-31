@@ -47,7 +47,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee /tmp/tests.log || {
-            tail -n 10 /tmp/tests.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:" /tmp/tests.log | head -n 20 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
 
@@ -64,7 +64,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee /tmp/build.log || {
-            tail -n 10 /tmp/build.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "error:" /tmp/build.log | head -n 20 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
           mkdir -p Payload
