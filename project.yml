@@ -46,7 +46,7 @@ targets:
         ENABLE_PREVIEWS: YES
 
   RemoteStickTests:
-    type: unit-test-bundle
+    type: bundle.unit-test
     platform: iOS
     dependencies:
       - target: RemoteStick
