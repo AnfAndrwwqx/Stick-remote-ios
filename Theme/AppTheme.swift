@@ -51,9 +51,9 @@ enum AppTheme {
 extension Color {
     init(hex: UInt) {
         self.init(
-            red: CGFloat((hex >> 16) & 0xFF) / 255,
-            green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255
+            red: CGFloat((hex >> 16) & 0xFF) / CGFloat(255),
+            green: CGFloat((hex >> 8) & 0xFF) / CGFloat(255),
+            blue: CGFloat(hex & 0xFF) / CGFloat(255)
         )
     }
 }

@@ -10,7 +10,7 @@ struct GlowingArc: View {
             let h = geo.size.height
             Path { path in
                 path.addArc(
-                    withCenter: CGPoint(x: w * 1.02, y: h * 0.50),
+                    center: CGPoint(x: w * 1.02, y: h * 0.50),
                     radius: w * 1.15,
                     startAngle: .degrees(194),
                     endAngle: .degrees(266),

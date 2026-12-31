@@ -44,12 +44,12 @@ final class TVCertificateTrust: NSObject, URLSessionDelegate {
             return
         }
 
-        guard SecTrustGetCertificateCount(trust) > 0 else {
+        guard SecTrustGetCertificateCount(trust) > 0,
+              let certificate = SecTrustGetCertificateAtIndex(trust, 0) else {
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
 
-        let certificate = SecTrustGetCertificateAtIndex(trust, 0)
         let der = SecCertificateCopyData(certificate) as Data
         let fingerprint = SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
 

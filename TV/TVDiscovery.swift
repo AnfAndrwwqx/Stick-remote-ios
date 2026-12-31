@@ -3,7 +3,8 @@ import Network
 import Darwin
 
 /// Ограничение параллельных сетевых запросов.
-actor AsyncSemaphore {
+final class AsyncSemaphore {
+    private let lock = NSLock()
     private var value: Int
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
@@ -12,21 +13,28 @@ actor AsyncSemaphore {
     }
 
     func wait() async {
-        if value > 0 {
-            value -= 1
-            return
-        }
-        await withCheckedContinuation { continuation in
-            waiters.append(continuation)
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if value > 0 {
+                value -= 1
+                lock.unlock()
+                continuation.resume()
+            } else {
+                waiters.append(continuation)
+                lock.unlock()
+            }
         }
     }
 
     func signal() {
+        lock.lock()
         if let next = waiters.first {
             waiters.removeFirst()
+            lock.unlock()
             next.resume()
         } else {
             value += 1
+            lock.unlock()
         }
     }
 }
@@ -163,7 +171,7 @@ enum TVDiscovery {
 
     /// Имена сервисов _airplay._tcp через NWBrowser.
     static func bonjourServiceNames(timeout: TimeInterval = 2.5) async -> [String] {
-        await withCheckedContinuation { continuation in
+        await withCheckedContinuation { (continuation: CheckedContinuation<[String], Never>) in
             var browser: NWBrowser? = NWBrowser(
                 for: .bonjour(type: bonjourService, domain: "local."),
                 using: .tcp
