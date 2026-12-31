@@ -265,19 +265,30 @@ private final class BonjourNamesCollector: NSObject {
             using: .tcp
         )
         self.browser = browser
-        browser.browseResultsChangedHandler = { [weak self] (results: Set<NWBrowser.Result>, _: Set<NWBrowser.Result.Change>) in
-            guard let self = self else { return }
+        browser.start(queue: .global())
+
+        let deadline = Date().addingTimeInterval(timeout)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.poll(until: deadline)
+        }
+    }
+
+    private func poll(until deadline: Date) {
+        if Date() >= deadline || finished {
+            finish()
+            return
+        }
+        if let results = browser?.browseResults {
+            lock.lock()
             for result in results {
                 if case .service(let name, _, _) = result.endpoint {
-                    self.lock.lock()
-                    self.names.insert(name)
-                    self.lock.unlock()
+                    names.insert(name)
                 }
             }
+            lock.unlock()
         }
-        browser.start(queue: .global())
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in
-            self?.finish()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            self?.poll(until: deadline)
         }
     }
 
@@ -291,7 +302,6 @@ private final class BonjourNamesCollector: NSObject {
         let result = Array(names)
         lock.unlock()
 
-        browser?.browseResultsChangedHandler = { _, _ in }
         browser?.cancel()
         browser = nil
 
