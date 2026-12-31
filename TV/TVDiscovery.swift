@@ -265,7 +265,7 @@ private final class BonjourNamesCollector: NSObject {
             using: .tcp
         )
         self.browser = browser
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
+        browser.browseResultsChangedHandler = { [weak self] (results: Set<NWBrowser.Result>, _: Set<NWBrowser.Result.Change>) in
             guard let self = self else { return }
             for result in results {
                 if case .service(let name, _, _) = result.endpoint {
