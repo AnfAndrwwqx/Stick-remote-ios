@@ -171,40 +171,10 @@ enum TVDiscovery {
 
     /// Имена сервисов _airplay._tcp через NWBrowser.
     static func bonjourServiceNames(timeout: TimeInterval = 2.5) async -> [String] {
-        let found: [String] = await withCheckedContinuation { continuation in
-            var browser: NWBrowser? = NWBrowser(
-                for: .bonjour(type: bonjourService, domain: "local."),
-                using: .tcp
-            )
-            let lock = NSLock()
-            var names: Set<String> = []
-            var finished = false
-
-            let finish = {
-                guard !finished else { return }
-                finished = true
-                browser?.browseResultsChangedHandler = { _, _ in }
-                browser?.cancel()
-                browser = nil
-                lock.lock()
-                let result = Array(names)
-                lock.unlock()
-                continuation.resume(returning: result)
-            }
-
-            browser?.browseResultsChangedHandler = { results, _ in
-                for result in results {
-                    if case .service(let name, _, _) = result.endpoint {
-                        lock.lock()
-                        names.insert(name)
-                        lock.unlock()
-                    }
-                }
-            }
-            browser?.start(queue: .global())
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: finish)
+        await withCheckedContinuation { (continuation: CheckedContinuation<[String], Never>) in
+            let collector = BonjourNamesCollector(continuation: continuation, timeout: timeout)
+            collector.start()
         }
-        return found
     }
 
     /// Разрешение имени Bonjour в IPv4 через NetService.
@@ -265,6 +235,70 @@ enum TVDiscovery {
             }
         }
         return byID.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+private final class BonjourNamesCollector: NSObject {
+    private static let retainLock = NSLock()
+    private static var active: [ObjectIdentifier: BonjourNamesCollector] = [:]
+
+    private let continuation: CheckedContinuation<[String], Never>
+    private let timeout: TimeInterval
+    private let lock = NSLock()
+    private var names: Set<String> = []
+    private var browser: NWBrowser?
+    private var finished = false
+
+    init(continuation: CheckedContinuation<[String], Never>, timeout: TimeInterval) {
+        self.continuation = continuation
+        self.timeout = timeout
+        super.init()
+    }
+
+    func start() {
+        Self.retainLock.lock()
+        Self.active[ObjectIdentifier(self)] = self
+        Self.retainLock.unlock()
+
+        let browser = NWBrowser(
+            for: .bonjour(type: TVDiscovery.bonjourService, domain: "local."),
+            using: .tcp
+        )
+        self.browser = browser
+        browser.browseResultsChangedHandler = { [weak self] results, _ in
+            guard let self = self else { return }
+            for result in results {
+                if case .service(let name, _, _) = result.endpoint {
+                    self.lock.lock()
+                    self.names.insert(name)
+                    self.lock.unlock()
+                }
+            }
+        }
+        browser.start(queue: .global())
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in
+            self?.finish()
+        }
+    }
+
+    private func finish() {
+        lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
+        finished = true
+        let result = Array(names)
+        lock.unlock()
+
+        browser?.browseResultsChangedHandler = { _, _ in }
+        browser?.cancel()
+        browser = nil
+
+        Self.retainLock.lock()
+        Self.active.removeValue(forKey: ObjectIdentifier(self))
+        Self.retainLock.unlock()
+        continuation.resume(returning: result)
     }
 }
 
