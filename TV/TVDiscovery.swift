@@ -281,7 +281,7 @@ private final class BonjourNamesCollector: NSObject {
         if let results = browser?.browseResults {
             lock.lock()
             for result in results {
-                if case .service(let name, _, _) = result.endpoint {
+                if case .service(let name, _, _, _) = result.endpoint {
                     names.insert(name)
                 }
             }
